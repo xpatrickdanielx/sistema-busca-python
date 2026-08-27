@@ -37,16 +37,7 @@ def init_db():
     total = cursor.fetchone()['total']
     
     if total == 0:
-        dados_exemplo = [
-            ('Ana Oliveira', 'Cliente empresarial desde 2020', 'Clientes'),
-            ('Carlos Silva', 'Fornecedor de materiais de construção', 'Fornecedores'),
-            ('Tech Solutions', 'Empresa de consultoria em TI', 'Empresas'),
-            ('Maria Santos', 'Cliente pessoa física', 'Clientes'),
-            ('Produto X', 'Novo produto em desenvolvimento', 'Produtos'),
-            ('João Pereira', 'Parceiro de negócios', 'Parceiros'),
-            ('Inovação Labs', 'Startup de tecnologia', 'Empresas'),
-            ('Material Y', 'Matéria-prima para produção', 'Produtos')
-        ]
+        dados_exemplo = []
         conn.executemany(
             'INSERT INTO registros (nome, descricao, categoria) VALUES (?, ?, ?)',
             dados_exemplo
