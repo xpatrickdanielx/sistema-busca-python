@@ -71,14 +71,30 @@ def buscar():
         return jsonify([])
     
     conn = get_db_connection()
+    
+    # 🔥 NOVA QUERY: busca exata primeiro, depois LIKE
     cursor = conn.execute('''
         SELECT * FROM registros 
         WHERE nome LIKE ? 
            OR descricao LIKE ? 
            OR categoria LIKE ?
-        ORDER BY nome
-        LIMIT 50
-    ''', (f'%{termo}%', f'%{termo}%', f'%{termo}%'))
+        ORDER BY 
+            CASE 
+                WHEN nome = ? THEN 1
+                WHEN nome LIKE ? THEN 2
+                WHEN descricao LIKE ? THEN 3
+                ELSE 4
+            END,
+            nome
+        LIMIT 1
+    ''', (
+        f'%{termo}%',           # LIKE para nome
+        f'%{termo}%',           # LIKE para descricao
+        f'%{termo}%',           # LIKE para categoria
+        termo,                  # EXATO para nome
+        f'{termo}%',            # COMEÇA COM termo
+        f'%{termo}%'            # CONTÉM termo
+    ))
     
     rows = cursor.fetchall()
     conn.close()
@@ -125,10 +141,15 @@ def consultar_cnpj(numero):
             
             if dados and dados.get('cnpj'):
                 print(f'✅ {api["nome"]} funcionou!')
+                
+                # 🔥 MELHORIA: usa razão social como fallback para nome fantasia
+                razao = dados.get('razao_social') or dados.get('nome') or 'Não informado'
+                fantasia = dados.get('nome_fantasia') or dados.get('fantasia') or razao
+                
                 return {
                     'cnpj': dados.get('cnpj'),
-                    'razao_social': dados.get('razao_social') or dados.get('nome') or 'Não informado',
-                    'nome_fantasia': dados.get('nome_fantasia') or dados.get('fantasia') or 'Não informado',
+                    'razao_social': razao,
+                    'nome_fantasia': fantasia,
                     'situacao': dados.get('situacao') or dados.get('situacao_cadastral') or 'Não informado',
                     'data_abertura': dados.get('data_abertura') or dados.get('abertura') or 'Não informado',
                     'municipio': dados.get('municipio') or 'Não informado',
