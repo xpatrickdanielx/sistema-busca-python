@@ -184,7 +184,35 @@ def consultar_cnpj(numero):
 def consultar_cnpj_endpoint(cnpj):
     try:
         dados = consultar_cnpj(cnpj)
-        return jsonify(dados)
+        
+        # 🔥 FORMATA OS DADOS DE FORMA MAIS LIMPA E ORGANIZADA
+        resultado = {
+            'empresa': {
+                'cnpj': dados.get('cnpj'),
+                'razao_social': dados.get('razao_social'),
+                'nome_fantasia': dados.get('nome_fantasia'),
+                'situacao': dados.get('situacao'),
+                'data_abertura': dados.get('data_abertura')
+            },
+            'localizacao': {
+                'cidade': dados.get('municipio'),
+                'uf': dados.get('uf'),
+                'logradouro': dados.get('logradouro', 'Não informado'),
+                'numero': dados.get('numero', 'Não informado'),
+                'bairro': dados.get('bairro', 'Não informado'),
+                'cep': dados.get('cep', 'Não informado')
+            },
+            'contato': {
+                'telefone': dados.get('ddd_telefone_1'),
+                'email': dados.get('email')
+            },
+            'atividade': {
+                'principal': dados.get('cnae_fiscal_descricao'),
+                'capital_social': dados.get('capital_social', 0)
+            }
+        }
+        
+        return jsonify(resultado)
     except ValueError as erro:
         return jsonify({'erro': str(erro)}), 400
     except Exception as erro:

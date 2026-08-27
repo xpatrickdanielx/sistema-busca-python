@@ -102,27 +102,6 @@
             box-shadow: 0 0 0 4px rgba(31, 138, 173, 0.15);
         }
 
-        .search-row button {
-            padding: 16px 32px;
-            background: #1f8aad;
-            color: white;
-            border: none;
-            border-radius: 60px;
-            font-weight: 600;
-            font-size: 16px;
-            cursor: pointer;
-            transition: 0.2s ease;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .search-row button:hover {
-            background: #0b5e7c;
-            transform: translateY(-2px);
-            box-shadow: 0 12px 24px rgba(31, 138, 173, 0.25);
-        }
-
         .badge {
             display: inline-block;
             background: #eef5f9;
@@ -145,7 +124,6 @@
             min-height: 120px;
         }
 
-        /* 🔥 NOVO: Estilo do resultado expansível */
         .item-resultado {
             background: white;
             padding: 18px 22px;
@@ -183,7 +161,6 @@
             transform: rotate(180deg);
         }
 
-        /* 🔥 NOVO: Detalhes escondidos inicialmente */
         .item-resultado .detalhes {
             max-height: 0;
             overflow: hidden;
@@ -269,9 +246,6 @@
             .header h1 {
                 font-size: 22px;
             }
-            .search-row button {
-                justify-content: center;
-            }
         }
     </style>
 </head>
@@ -289,10 +263,7 @@
 
     <div class="search-box">
         <div class="search-row">
-            <input type="text" id="campoBusca" placeholder="Ex: cliente, produto, tecnologia, Nubank..." autofocus />
-            <button id="botaoBuscar">
-                <i class="fas fa-search"></i> Pesquisar
-            </button>
+            <input type="text" id="campoBusca" placeholder="Ex: cliente, produto, tecnologia, CNPJ..." autofocus />
         </div>
         <div>
             <span class="badge"><i class="fas fa-database"></i> Base local</span>
@@ -315,7 +286,6 @@
 
 <script>
     const campoBusca = document.getElementById('campoBusca');
-    const botaoBuscar = document.getElementById('botaoBuscar');
     const divResultados = document.getElementById('resultados');
     const API_URL = 'http://localhost:5000/buscar';
 
@@ -334,22 +304,22 @@
         let html = `<div class="contador"><i class="fas fa-list-ul"></i> ${dados.length} resultado(s) encontrado(s)</div>`;
 
         dados.forEach((item, index) => {
-            // ID único para cada item
             const id = `item-${index}`;
-            
-            // Limpa a descrição (remove quebras de linha extras)
             const descricao = item.descricao ? item.descricao.replace(/\n/g, '<br>').trim() : '';
+            const icone = item.categoria && item.categoria.includes('CNPJ') ? '🏢' : '📌';
             
             html += `
                 <div class="item-resultado" id="${id}" onclick="toggleDetalhes('${id}')">
                     <div class="nome">
-                        <span>${index + 1}. ${item.nome || 'Sem nome'}</span>
-                        <i class="fas fa-chevron-down" id="icone-${id}"></i>
+                        <span>${index + 1}. ${icone} ${item.nome || 'Sem nome'}</span>
+                        ${descricao ? `<i class="fas fa-chevron-down" id="icone-${id}"></i>` : ''}
                     </div>
-                    <div class="detalhes" id="detalhes-${id}">
-                        ${descricao ? `<div class="descricao">${descricao}</div>` : ''}
-                        ${item.categoria ? `<span class="categoria">🏷️ ${item.categoria}</span>` : ''}
-                    </div>
+                    ${descricao ? `
+                        <div class="detalhes" id="detalhes-${id}">
+                            <div class="descricao">${descricao}</div>
+                            ${item.categoria ? `<span class="categoria">🏷️ ${item.categoria}</span>` : ''}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         });
@@ -357,17 +327,18 @@
         divResultados.innerHTML = html;
     }
 
-    // 🔥 FUNÇÃO PARA EXPANDIR/RECOLHER
     function toggleDetalhes(id) {
         const detalhes = document.getElementById(`detalhes-${id}`);
         const icone = document.getElementById(`icone-${id}`);
         
+        if (!detalhes) return;
+        
         if (detalhes.classList.contains('aberto')) {
             detalhes.classList.remove('aberto');
-            icone.classList.remove('rotacionado');
+            if (icone) icone.classList.remove('rotacionado');
         } else {
             detalhes.classList.add('aberto');
-            icone.classList.add('rotacionado');
+            if (icone) icone.classList.add('rotacionado');
         }
     }
 
@@ -388,11 +359,72 @@
         divResultados.innerHTML = `<div class="loading"><i class="fas fa-spinner fa-pulse"></i> Buscando...</div>`;
 
         try {
-            const resposta = await fetch(`${API_URL}?q=${encodeURIComponent(termo)}`);
+            let resposta = await fetch(`${API_URL}?q=${encodeURIComponent(termo)}`);
             if (!resposta.ok) throw new Error('Erro na requisição');
-            const dados = await resposta.json();
-            if (!Array.isArray(dados)) throw new Error('Formato inválido');
+            let dados = await resposta.json();
+
+            if (dados.length === 0) {
+                const cnpjLimpo = termo.replace(/\D/g, '');
+                
+                if (cnpjLimpo.length === 14) {
+                    try {
+                        const respostaCNPJ = await fetch(`http://localhost:5000/cnpj/${cnpjLimpo}`);
+                        const dadosCNPJ = await respostaCNPJ.json();
+                        
+                        if (dadosCNPJ && dadosCNPJ.empresa && dadosCNPJ.empresa.razao_social !== 'Não informado') {
+                            const empresa = dadosCNPJ.empresa;
+                            const local = dadosCNPJ.localizacao || {};
+                            const contato = dadosCNPJ.contato || {};
+                            const atividade = dadosCNPJ.atividade || {};
+                            
+                            let descricao = `CNPJ: ${empresa.cnpj || 'Não informado'}`;
+                            descricao += `\nSituação: ${empresa.situacao || 'Não informado'}`;
+                            descricao += `\nData Abertura: ${empresa.data_abertura || 'Não informado'}`;
+                            descricao += `\nCidade: ${local.cidade || 'Não informado'} - ${local.uf || ''}`;
+                            descricao += `\nAtividade: ${atividade.principal || 'Não informado'}`;
+                            if (contato.telefone && contato.telefone !== 'Não informado') {
+                                descricao += `\nTelefone: ${contato.telefone}`;
+                            }
+                            if (contato.email && contato.email !== 'Não informado') {
+                                descricao += `\nEmail: ${contato.email}`;
+                            }
+                            
+                            dados = [{
+                                nome: empresa.nome_fantasia || empresa.razao_social || 'Empresa não encontrada',
+                                descricao: descricao,
+                                categoria: 'CNPJ - Consulta Online'
+                            }];
+                        }
+                    } catch (erroCNPJ) {
+                        console.log('⚠️ Erro ao consultar CNPJ:', erroCNPJ.message);
+                    }
+                }
+            }
+
+            if (dados.length === 0) {
+                const cnpjLimpo = termo.replace(/\D/g, '');
+                if (cnpjLimpo.length === 14) {
+                    divResultados.innerHTML = `
+                        <div class="mensagem-vazia">
+                            <i class="fas fa-box-open"></i>
+                            <p><strong>CNPJ não encontrado</strong></p>
+                            <p style="font-size:14px;">Não foi possível encontrar dados para o CNPJ <strong>${termo}</strong></p>
+                        </div>
+                    `;
+                } else {
+                    divResultados.innerHTML = `
+                        <div class="mensagem-vazia">
+                            <i class="fas fa-box-open"></i>
+                            <p><strong>Nada encontrado</strong></p>
+                            <p style="font-size:14px;">Nenhum resultado para "<strong>${termo}</strong>"</p>
+                        </div>
+                    `;
+                }
+                return;
+            }
+
             exibirResultados(dados, termo);
+
         } catch (erro) {
             console.error('Erro:', erro);
             divResultados.innerHTML = `
@@ -405,8 +437,7 @@
         }
     }
 
-    botaoBuscar.addEventListener('click', realizarBusca);
-
+    // Evento Enter
     campoBusca.addEventListener('keypress', (evento) => {
         if (evento.key === 'Enter') {
             evento.preventDefault();
@@ -414,10 +445,12 @@
         }
     });
 
+    // Busca automática
     let timer;
     campoBusca.addEventListener('input', () => {
         clearTimeout(timer);
         const termo = campoBusca.value.trim();
+        
         if (!termo) {
             divResultados.innerHTML = `
                 <div class="mensagem-vazia">
@@ -428,13 +461,26 @@
             `;
             return;
         }
+        
         timer = setTimeout(() => {
-            if (campoBusca.value.trim().length >= 2) realizarBusca();
+            if (campoBusca.value.trim().length >= 2) {
+                realizarBusca();
+            }
         }, 500);
     });
 
+    // Mensagem inicial
+    divResultados.innerHTML = `
+        <div class="mensagem-vazia">
+            <i class="fas fa-arrow-up"></i>
+            <p><strong>Digite algo para começar</strong></p>
+            <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
+        </div>
+    `;
+
     console.log('✅ Sistema Python + Flask carregado com sucesso!');
     console.log('💡 Clique em um resultado para expandir os detalhes.');
+    console.log('🔍 Busca automática enquanto digita (2+ caracteres)');
 </script>
 
 </body>
