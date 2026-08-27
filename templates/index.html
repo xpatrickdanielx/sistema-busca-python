@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🔍 Sistema de Consulta Inteligente</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"/>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Inter", sans-serif;
+            background: linear-gradient(145deg, #f6f9fc 0%, #e6f0f5 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 40px;
+            padding: 48px 40px;
+            max-width: 880px;
+            width: 100%;
+            box-shadow: 0 30px 60px rgba(0, 20, 30, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            transition: all 0.25s ease;
+            animation: fadeUp 0.6s ease forwards;
+        }
+
+        @keyframes fadeUp {
+            0% {
+                opacity: 0;
+                transform: translateY(32px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 8px;
+        }
+
+        .header i {
+            font-size: 34px;
+            color: #0b3b5c;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #0b2b3f;
+            letter-spacing: -0.3px;
+        }
+
+        .header h1 span {
+            background: linear-gradient(135deg, #0b5e7c, #1f8aad);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: #3b5c72;
+            font-size: 16px;
+            font-weight: 400;
+            margin-bottom: 28px;
+            padding-left: 2px;
+            border-left: 4px solid #1f8aad;
+            padding-left: 14px;
+        }
+
+        .search-box {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 32px;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .search-row input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 1.5px solid #d9e3ed;
+            border-radius: 60px;
+            font-size: 16px;
+            background: white;
+            transition: 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+        }
+
+        .search-row input:focus {
+            outline: none;
+            border-color: #1f8aad;
+            box-shadow: 0 0 0 4px rgba(31, 138, 173, 0.15);
+        }
+
+        .search-row button {
+            padding: 16px 32px;
+            background: #1f8aad;
+            color: white;
+            border: none;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .search-row button:hover {
+            background: #0b5e7c;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(31, 138, 173, 0.25);
+        }
+
+        .search-row button:active {
+            transform: scale(0.96);
+        }
+
+        .badge {
+            display: inline-block;
+            background: #eef5f9;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 13px;
+            color: #1f4a5e;
+            font-weight: 500;
+        }
+
+        .badge i {
+            margin-right: 6px;
+            color: #1f8aad;
+        }
+
+        #resultados {
+            margin-top: 12px;
+            border-top: 1px solid #dce8f0;
+            padding-top: 24px;
+            min-height: 120px;
+        }
+
+        .item-resultado {
+            background: white;
+            padding: 18px 22px;
+            margin-bottom: 14px;
+            border-radius: 20px;
+            border-left: 6px solid #1f8aad;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+            transition: 0.2s ease;
+            animation: slideIn 0.25s ease;
+        }
+
+        .item-resultado:hover {
+            transform: translateX(6px);
+            background: #f9fcff;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+        }
+
+        .item-resultado .nome {
+            font-weight: 600;
+            color: #0b2b3f;
+            font-size: 18px;
+        }
+
+        .item-resultado .descricao {
+            color: #2c4e64;
+            font-size: 14px;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+
+        .item-resultado .categoria {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 4px 16px;
+            background: #e4eef5;
+            border-radius: 40px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #0b4a63;
+        }
+
+        .mensagem-vazia {
+            text-align: center;
+            color: #5d7e92;
+            padding: 48px 0;
+        }
+
+        .mensagem-vazia i {
+            font-size: 52px;
+            color: #b3cfdf;
+            margin-bottom: 16px;
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 36px 0;
+            color: #1f8aad;
+            font-weight: 500;
+        }
+
+        .contador {
+            font-size: 14px;
+            color: #3b6a82;
+            margin-bottom: 18px;
+            font-weight: 500;
+        }
+
+        .footer-note {
+            margin-top: 28px;
+            font-size: 13px;
+            color: #5f7f94;
+            text-align: center;
+            border-top: 1px solid #dce8f0;
+            padding-top: 20px;
+        }
+
+        .footer-note i {
+            color: #1f8aad;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 24px 18px;
+                border-radius: 28px;
+            }
+            .search-row {
+                flex-direction: column;
+            }
+            .header h1 {
+                font-size: 22px;
+            }
+            .search-row button {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <i class="fas fa-brain"></i>
+        <h1>Consulta <span>Inteligente</span></h1>
+    </div>
+    <div class="subtitle">
+        <i class="fas fa-search" style="margin-right: 8px; color: #1f8aad;"></i>
+        Encontre clientes, produtos, empresas e CNPJs em segundos
+    </div>
+
+    <div class="search-box">
+        <div class="search-row">
+            <input type="text" id="campoBusca" placeholder="Ex: cliente, produto, tecnologia, Nubank..." autofocus />
+            <button id="botaoBuscar">
+                <i class="fas fa-search"></i> Pesquisar
+            </button>
+        </div>
+        <div>
+            <span class="badge"><i class="fas fa-database"></i> Base local</span>
+            <span class="badge" style="margin-left: 8px;"><i class="fas fa-cnpj"></i> CNPJ integrado</span>
+        </div>
+    </div>
+
+    <div id="resultados">
+        <div class="mensagem-vazia">
+            <i class="fas fa-arrow-up"></i>
+            <p><strong>Digite algo para começar</strong></p>
+            <p style="font-size: 14px;">Os resultados aparecerão aqui em tempo real</p>
+        </div>
+    </div>
+
+    <div class="footer-note">
+        <i class="fas fa-shield-alt"></i> Dados públicos • Consulta segura
+    </div>
+</div>
+
+<script>
+    const campoBusca = document.getElementById('campoBusca');
+    const botaoBuscar = document.getElementById('botaoBuscar');
+    const divResultados = document.getElementById('resultados');
+    const API_URL = 'http://localhost:5000/buscar';
+
+    function exibirResultados(dados, termo) {
+        if (dados.length === 0) {
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-box-open"></i>
+                    <p><strong>Nada encontrado</strong></p>
+                    <p style="font-size:14px;">Nenhum resultado para "<strong>${termo}</strong>"</p>
+                </div>
+            `;
+            return;
+        }
+
+        let html = `<div class="contador"><i class="fas fa-list-ul"></i> ${dados.length} resultado(s) encontrado(s)</div>`;
+
+        dados.forEach((item, index) => {
+            html += `
+                <div class="item-resultado">
+                    <div class="nome">${index + 1}. ${item.nome || 'Sem nome'}</div>
+                    ${item.descricao ? `<div class="descricao">${item.descricao}</div>` : ''}
+                    ${item.categoria ? `<span class="categoria">🏷️ ${item.categoria}</span>` : ''}
+                </div>
+            `;
+        });
+
+        divResultados.innerHTML = html;
+    }
+
+    async function realizarBusca() {
+        const termo = campoBusca.value.trim();
+
+        if (!termo) {
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-edit"></i>
+                    <p><strong>Digite algo para pesquisar</strong></p>
+                    <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
+                </div>
+            `;
+            return;
+        }
+
+        divResultados.innerHTML = `<div class="loading"><i class="fas fa-spinner fa-pulse"></i> Buscando...</div>`;
+
+        try {
+            const resposta = await fetch(`${API_URL}?q=${encodeURIComponent(termo)}`);
+            if (!resposta.ok) throw new Error('Erro na requisição');
+            const dados = await resposta.json();
+            if (!Array.isArray(dados)) throw new Error('Formato inválido');
+            exibirResultados(dados, termo);
+        } catch (erro) {
+            console.error('Erro:', erro);
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p><strong>Erro ao buscar</strong></p>
+                    <p style="font-size:14px; color:#b33;">${erro.message}</p>
+                </div>
+            `;
+        }
+    }
+
+    botaoBuscar.addEventListener('click', realizarBusca);
+
+    campoBusca.addEventListener('keypress', (evento) => {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            realizarBusca();
+        }
+    });
+
+    let timer;
+    campoBusca.addEventListener('input', () => {
+        clearTimeout(timer);
+        const termo = campoBusca.value.trim();
+        if (!termo) {
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-arrow-up"></i>
+                    <p><strong>Digite algo para começar</strong></p>
+                    <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
+                </div>
+            `;
+            return;
+        }
+        timer = setTimeout(() => {
+            if (campoBusca.value.trim().length >= 2) realizarBusca();
+        }, 500);
+    });
+
+    console.log('✅ Sistema Python + Flask carregado com sucesso!');
+</script>
+
+</body>
+</html>
