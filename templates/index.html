@@ -94,12 +94,48 @@
             font-size: 16px;
             background: white;
             transition: 0.2s ease;
+            min-width: 200px;
         }
 
         .search-row input:focus {
             outline: none;
             border-color: #1f8aad;
             box-shadow: 0 0 0 4px rgba(31, 138, 173, 0.15);
+        }
+
+        .search-row input[type="email"] {
+            border-color: #27ae60;
+        }
+
+        .search-row input[type="email"]:focus {
+            border-color: #27ae60;
+            box-shadow: 0 0 0 4px rgba(39, 174, 96, 0.1);
+        }
+
+        .search-row button {
+            padding: 16px 32px;
+            background: #1f8aad;
+            color: white;
+            border: none;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .search-row button:hover {
+            background: #0b5e7c;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(31, 138, 173, 0.25);
+        }
+
+        .search-row button:active {
+            transform: scale(0.96);
         }
 
         .badge {
@@ -132,7 +168,6 @@
             border-left: 6px solid #1f8aad;
             box-shadow: 0 4px 12px rgba(0,0,0,0.02);
             transition: 0.2s ease;
-            cursor: pointer;
             animation: slideIn 0.25s ease;
         }
 
@@ -146,31 +181,6 @@
             font-weight: 600;
             color: #0b2b3f;
             font-size: 18px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .item-resultado .nome i {
-            color: #1f8aad;
-            font-size: 14px;
-            transition: 0.3s ease;
-        }
-
-        .item-resultado .nome i.rotacionado {
-            transform: rotate(180deg);
-        }
-
-        .item-resultado .detalhes {
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.4s ease, padding 0.3s ease;
-            padding: 0;
-        }
-
-        .item-resultado .detalhes.aberto {
-            max-height: 500px;
-            padding-top: 14px;
         }
 
         .item-resultado .descricao {
@@ -193,6 +203,33 @@
             font-size: 12px;
             font-weight: 500;
             color: #0b4a63;
+        }
+
+        .mensagem-sucesso {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .mensagem-sucesso i {
+            font-size: 48px;
+            color: #27ae60;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .mensagem-sucesso h3 {
+            color: #155724;
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .mensagem-sucesso p {
+            color: #155724;
+            font-size: 14px;
         }
 
         .mensagem-vazia {
@@ -229,10 +266,45 @@
             text-align: center;
             border-top: 1px solid #dce8f0;
             padding-top: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
         }
 
         .footer-note i {
             color: #1f8aad;
+        }
+
+        /* 🔥 NOVO: Opção discreta de alterar/remover email */
+        .footer-email-opcao {
+            display: none;
+            font-size: 12px;
+            color: #8a9aa8;
+            cursor: pointer;
+            transition: 0.2s ease;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid #e0e8f0;
+            background: transparent;
+        }
+
+        .footer-email-opcao.visivel {
+            display: inline-flex;
+        }
+
+        .footer-email-opcao:hover {
+            color: #1f8aad;
+            border-color: #1f8aad;
+            background: #f0f8ff;
+        }
+
+        .footer-email-opcao i {
+            font-size: 11px;
+            color: inherit;
         }
 
         @media (max-width: 600px) {
@@ -246,6 +318,13 @@
             .header h1 {
                 font-size: 22px;
             }
+            .search-row button {
+                justify-content: center;
+            }
+            .footer-note {
+                flex-direction: column;
+                gap: 8px;
+            }
         }
     </style>
 </head>
@@ -257,230 +336,235 @@
         <h1>Consulta <span>Inteligente</span></h1>
     </div>
     <div class="subtitle">
-        <i class="fas fa-search" style="margin-right: 8px; color: #1f8aad;"></i>
-        Encontre clientes, produtos, empresas e CNPJs em segundos
+        <i class="fas fa-envelope" style="margin-right: 8px; color: #1f8aad;"></i>
+        Os resultados serão enviados para o seu e-mail cadastrado
     </div>
 
     <div class="search-box">
         <div class="search-row">
-            <input type="text" id="campoBusca" placeholder="Ex: cliente, produto, tecnologia, CNPJ..." autofocus />
+            <input type="text" id="campoBusca" placeholder="Ex: cliente, produto, CNPJ..." autofocus />
         </div>
+
+        <!-- 🔥 ÁREA DO EMAIL (só aparece se não tiver email salvo) -->
+        <div id="areaEmail">
+            <div class="search-row">
+                <input type="email" id="campoEmail" placeholder="Digite seu e-mail para receber os resultados" />
+                <button id="botaoBuscar">
+                    <i class="fas fa-paper-plane"></i> Consultar e Enviar
+                </button>
+            </div>
+        </div>
+
+        <!-- 🔥 ÁREA DO BOTÃO (só aparece se já tiver email salvo) -->
+        <div id="areaBotao" style="display: none;">
+            <div class="search-row">
+                <button id="botaoBuscarSalvo" style="width: 100%; justify-content: center;">
+                    <i class="fas fa-paper-plane"></i> Consultar e Enviar
+                </button>
+            </div>
+        </div>
+
         <div>
             <span class="badge"><i class="fas fa-database"></i> Base local</span>
-            <span class="badge" style="margin-left: 8px;"><i class="fas fa-cnpj"></i> CNPJ integrado</span>
+            <span class="badge" style="margin-left: 8px;"><i class="fas fa-envelope"></i> Envio por e-mail</span>
         </div>
     </div>
 
     <div id="resultados">
         <div class="mensagem-vazia">
-            <i class="fas fa-arrow-up"></i>
-            <p><strong>Digite algo para começar</strong></p>
-            <p style="font-size: 14px;">Os resultados aparecerão aqui em tempo real</p>
+            <i class="fas fa-envelope-open-text"></i>
+            <p><strong>Digite um termo para pesquisar</strong></p>
+            <p style="font-size: 14px;">Os resultados serão enviados para o seu e-mail</p>
         </div>
     </div>
 
+    <!-- 🔥 RODAPÉ COM OPÇÃO DISCRETA -->
     <div class="footer-note">
-        <i class="fas fa-shield-alt"></i> Dados públicos • Consulta segura
+        <span><i class="fas fa-shield-alt"></i> Dados públicos • Consulta segura</span>
+        <span class="footer-email-opcao" id="opcaoEmail" onclick="alterarEmail()">
+            <i class="fas fa-cog"></i> Alterar e-mail cadastrado
+        </span>
     </div>
 </div>
 
 <script>
     const campoBusca = document.getElementById('campoBusca');
+    const campoEmail = document.getElementById('campoEmail');
+    const botaoBuscar = document.getElementById('botaoBuscar');
+    const botaoBuscarSalvo = document.getElementById('botaoBuscarSalvo');
     const divResultados = document.getElementById('resultados');
+    const areaEmail = document.getElementById('areaEmail');
+    const areaBotao = document.getElementById('areaBotao');
+    const opcaoEmail = document.getElementById('opcaoEmail');
     const API_URL = 'http://localhost:5000/buscar';
 
-    function exibirResultados(dados, termo) {
-        if (dados.length === 0) {
-            divResultados.innerHTML = `
-                <div class="mensagem-vazia">
-                    <i class="fas fa-box-open"></i>
-                    <p><strong>Nada encontrado</strong></p>
-                    <p style="font-size:14px;">Nenhum resultado para "<strong>${termo}</strong>"</p>
-                </div>
-            `;
-            return;
-        }
+    // ============================================================
+    // 🔥 GERENCIAMENTO DO EMAIL SALVO (localStorage)
+    // ============================================================
+    const EMAIL_STORAGE_KEY = 'sistema_consulta_email';
 
-        let html = `<div class="contador"><i class="fas fa-list-ul"></i> ${dados.length} resultado(s) encontrado(s)</div>`;
-
-        dados.forEach((item, index) => {
-            const id = `item-${index}`;
-            const descricao = item.descricao ? item.descricao.replace(/\n/g, '<br>').trim() : '';
-            const icone = item.categoria && item.categoria.includes('CNPJ') ? '🏢' : '📌';
-            
-            html += `
-                <div class="item-resultado" id="${id}" onclick="toggleDetalhes('${id}')">
-                    <div class="nome">
-                        <span>${index + 1}. ${icone} ${item.nome || 'Sem nome'}</span>
-                        ${descricao ? `<i class="fas fa-chevron-down" id="icone-${id}"></i>` : ''}
-                    </div>
-                    ${descricao ? `
-                        <div class="detalhes" id="detalhes-${id}">
-                            <div class="descricao">${descricao}</div>
-                            ${item.categoria ? `<span class="categoria">🏷️ ${item.categoria}</span>` : ''}
-                        </div>
-                    ` : ''}
-                </div>
-            `;
-        });
-
-        divResultados.innerHTML = html;
-    }
-
-    function toggleDetalhes(id) {
-        const detalhes = document.getElementById(`detalhes-${id}`);
-        const icone = document.getElementById(`icone-${id}`);
-        
-        if (!detalhes) return;
-        
-        if (detalhes.classList.contains('aberto')) {
-            detalhes.classList.remove('aberto');
-            if (icone) icone.classList.remove('rotacionado');
+    function carregarEmailSalvo() {
+        const email = localStorage.getItem(EMAIL_STORAGE_KEY);
+        if (email) {
+            // Já tem email salvo: esconde o campo, mostra só o botão
+            areaEmail.style.display = 'none';
+            areaBotao.style.display = 'block';
+            opcaoEmail.classList.add('visivel');
         } else {
-            detalhes.classList.add('aberto');
-            if (icone) icone.classList.add('rotacionado');
+            // Não tem email: mostra o campo e o botão
+            areaEmail.style.display = 'block';
+            areaBotao.style.display = 'none';
+            opcaoEmail.classList.remove('visivel');
         }
     }
 
+    function salvarEmail(email) {
+        localStorage.setItem(EMAIL_STORAGE_KEY, email);
+        carregarEmailSalvo();
+    }
+
+    function alterarEmail() {
+        // Confirma antes de remover
+        if (confirm('Deseja alterar o e-mail cadastrado?\n\nO e-mail atual será removido e você poderá cadastrar um novo.')) {
+            localStorage.removeItem(EMAIL_STORAGE_KEY);
+            carregarEmailSalvo();
+            campoEmail.value = '';
+            campoEmail.focus();
+        }
+    }
+
+    function obterEmail() {
+        const emailSalvo = localStorage.getItem(EMAIL_STORAGE_KEY);
+        if (emailSalvo) return emailSalvo;
+        return campoEmail.value.trim();
+    }
+
+    // ============================================================
+    // FUNÇÃO PRINCIPAL DE BUSCA
+    // ============================================================
     async function realizarBusca() {
         const termo = campoBusca.value.trim();
+        const email = obterEmail();
 
+        // Validações
         if (!termo) {
             divResultados.innerHTML = `
                 <div class="mensagem-vazia">
                     <i class="fas fa-edit"></i>
-                    <p><strong>Digite algo para pesquisar</strong></p>
-                    <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
+                    <p><strong>Digite um termo para pesquisar</strong></p>
+                    <p style="font-size:14px;">Os resultados serão enviados para o seu e-mail</p>
                 </div>
             `;
             return;
         }
 
-        divResultados.innerHTML = `<div class="loading"><i class="fas fa-spinner fa-pulse"></i> Buscando...</div>`;
+        if (!email) {
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-envelope"></i>
+                    <p><strong>Digite seu e-mail</strong></p>
+                    <p style="font-size:14px;">Você receberá os resultados no e-mail cadastrado</p>
+                </div>
+            `;
+            return;
+        }
+
+        if (!email.includes('@') || !email.includes('.')) {
+            divResultados.innerHTML = `
+                <div class="mensagem-vazia">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p><strong>E-mail inválido</strong></p>
+                    <p style="font-size:14px;">Digite um e-mail válido (ex: nome@email.com)</p>
+                </div>
+            `;
+            return;
+        }
+
+        // 🔥 SALVA O EMAIL (primeira vez)
+        salvarEmail(email);
+
+        // Mostra loading
+        divResultados.innerHTML = `<div class="loading"><i class="fas fa-spinner fa-pulse"></i> Processando consulta...</div>`;
 
         try {
-            let resposta = await fetch(`${API_URL}?q=${encodeURIComponent(termo)}`);
-            if (!resposta.ok) throw new Error('Erro na requisição');
-            let dados = await resposta.json();
+            const resposta = await fetch(`${API_URL}?q=${encodeURIComponent(termo)}&email=${encodeURIComponent(email)}`);
+            const dados = await resposta.json();
 
-            if (dados.length === 0) {
-                const cnpjLimpo = termo.replace(/\D/g, '');
-                
-                if (cnpjLimpo.length === 14) {
-                    try {
-                        const respostaCNPJ = await fetch(`http://localhost:5000/cnpj/${cnpjLimpo}`);
-                        const dadosCNPJ = await respostaCNPJ.json();
-                        
-                        if (dadosCNPJ && dadosCNPJ.empresa && dadosCNPJ.empresa.razao_social !== 'Não informado') {
-                            const empresa = dadosCNPJ.empresa;
-                            const local = dadosCNPJ.localizacao || {};
-                            const contato = dadosCNPJ.contato || {};
-                            const atividade = dadosCNPJ.atividade || {};
-                            
-                            let descricao = `CNPJ: ${empresa.cnpj || 'Não informado'}`;
-                            descricao += `\nSituação: ${empresa.situacao || 'Não informado'}`;
-                            descricao += `\nData Abertura: ${empresa.data_abertura || 'Não informado'}`;
-                            descricao += `\nCidade: ${local.cidade || 'Não informado'} - ${local.uf || ''}`;
-                            descricao += `\nAtividade: ${atividade.principal || 'Não informado'}`;
-                            if (contato.telefone && contato.telefone !== 'Não informado') {
-                                descricao += `\nTelefone: ${contato.telefone}`;
-                            }
-                            if (contato.email && contato.email !== 'Não informado') {
-                                descricao += `\nEmail: ${contato.email}`;
-                            }
-                            
-                            dados = [{
-                                nome: empresa.nome_fantasia || empresa.razao_social || 'Empresa não encontrada',
-                                descricao: descricao,
-                                categoria: 'CNPJ - Consulta Online'
-                            }];
-                        }
-                    } catch (erroCNPJ) {
-                        console.log('⚠️ Erro ao consultar CNPJ:', erroCNPJ.message);
-                    }
-                }
+            if (dados.mensagem) {
+                divResultados.innerHTML = `
+                    <div class="mensagem-sucesso">
+                        <i class="fas fa-check-circle"></i>
+                        <h3>Consulta enviada com sucesso!</h3>
+                        <p>Os dados da busca serão enviados ao e-mail cadastrado.</p>
+                        <p style="font-size:13px; margin-top:12px; color:#155724;">
+                            ⏳ Aguarde alguns minutos e verifique sua caixa de entrada.
+                        </p>
+                    </div>
+                `;
+
+                campoBusca.value = '';
+
+            } else if (dados.erro) {
+                divResultados.innerHTML = `
+                    <div class="mensagem-vazia">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <p><strong>Erro ao processar consulta</strong></p>
+                        <p style="font-size:14px; color:#b33;">${dados.erro}</p>
+                    </div>
+                `;
             }
-
-            if (dados.length === 0) {
-                const cnpjLimpo = termo.replace(/\D/g, '');
-                if (cnpjLimpo.length === 14) {
-                    divResultados.innerHTML = `
-                        <div class="mensagem-vazia">
-                            <i class="fas fa-box-open"></i>
-                            <p><strong>CNPJ não encontrado</strong></p>
-                            <p style="font-size:14px;">Não foi possível encontrar dados para o CNPJ <strong>${termo}</strong></p>
-                        </div>
-                    `;
-                } else {
-                    divResultados.innerHTML = `
-                        <div class="mensagem-vazia">
-                            <i class="fas fa-box-open"></i>
-                            <p><strong>Nada encontrado</strong></p>
-                            <p style="font-size:14px;">Nenhum resultado para "<strong>${termo}</strong>"</p>
-                        </div>
-                    `;
-                }
-                return;
-            }
-
-            exibirResultados(dados, termo);
 
         } catch (erro) {
             console.error('Erro:', erro);
             divResultados.innerHTML = `
                 <div class="mensagem-vazia">
                     <i class="fas fa-exclamation-triangle"></i>
-                    <p><strong>Erro ao buscar</strong></p>
+                    <p><strong>Erro ao conectar ao servidor</strong></p>
                     <p style="font-size:14px; color:#b33;">${erro.message}</p>
                 </div>
             `;
         }
     }
 
-    // Evento Enter
+    // ============================================================
+    // EVENTOS
+    // ============================================================
+
+    botaoBuscar.addEventListener('click', realizarBusca);
+    botaoBuscarSalvo.addEventListener('click', realizarBusca);
+
     campoBusca.addEventListener('keypress', (evento) => {
+        if (evento.key === 'Enter') {
+            evento.preventDefault();
+            if (localStorage.getItem(EMAIL_STORAGE_KEY)) {
+                realizarBusca();
+            } else {
+                campoEmail.focus();
+            }
+        }
+    });
+
+    campoEmail.addEventListener('keypress', (evento) => {
         if (evento.key === 'Enter') {
             evento.preventDefault();
             realizarBusca();
         }
     });
 
-    // Busca automática
-    let timer;
-    campoBusca.addEventListener('input', () => {
-        clearTimeout(timer);
-        const termo = campoBusca.value.trim();
-        
-        if (!termo) {
-            divResultados.innerHTML = `
-                <div class="mensagem-vazia">
-                    <i class="fas fa-arrow-up"></i>
-                    <p><strong>Digite algo para começar</strong></p>
-                    <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
-                </div>
-            `;
-            return;
-        }
-        
-        timer = setTimeout(() => {
-            if (campoBusca.value.trim().length >= 2) {
-                realizarBusca();
-            }
-        }, 500);
-    });
+    // ============================================================
+    // INICIALIZAÇÃO
+    // ============================================================
+    carregarEmailSalvo();
 
-    // Mensagem inicial
     divResultados.innerHTML = `
         <div class="mensagem-vazia">
-            <i class="fas fa-arrow-up"></i>
-            <p><strong>Digite algo para começar</strong></p>
-            <p style="font-size:14px;">Os resultados aparecerão aqui em tempo real</p>
+            <i class="fas fa-envelope-open-text"></i>
+            <p><strong>Digite um termo para pesquisar</strong></p>
+            <p style="font-size:14px;">Os resultados serão enviados para o seu e-mail</p>
         </div>
     `;
 
-    console.log('✅ Sistema Python + Flask carregado com sucesso!');
-    console.log('💡 Clique em um resultado para expandir os detalhes.');
-    console.log('🔍 Busca automática enquanto digita (2+ caracteres)');
+    console.log('✅ Sistema carregado! E-mail salvo automaticamente.');
 </script>
 
 </body>

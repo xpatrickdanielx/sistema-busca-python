@@ -1,5 +1,5 @@
 # ============================================================
-# app.py - Servidor Python com Flask
+# app.py - Servidor Python com Flask (APENAS APIs PARA CNPJ)
 # ============================================================
 
 from flask import Flask, request, jsonify, render_template
@@ -7,6 +7,8 @@ from flask_cors import CORS
 import sqlite3
 import requests
 import os
+import re
+from email_config import enviar_email, formatar_resultados
 
 app = Flask(__name__)
 CORS(app)
@@ -31,144 +33,222 @@ def init_db():
             data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
-    
-    # Dados de exemplo
-    cursor = conn.execute('SELECT COUNT(*) as total FROM registros')
-    total = cursor.fetchone()['total']
-    
-    if total == 0:
-        dados_exemplo = []
-        conn.executemany(
-            'INSERT INTO registros (nome, descricao, categoria) VALUES (?, ?, ?)',
-            dados_exemplo
-        )
-        print('✅ Dados de teste inseridos (8 registros)')
-    
     conn.commit()
     conn.close()
 
-# Inicializa o banco
 init_db()
 
 # ============================================================
-# BLOCO 2: ENDPOINT DE BUSCA
+# BLOCO 2: FUNÇÃO PARA CONSULTAR CNPJ NAS APIs
 # ============================================================
 
-@app.route('/buscar', methods=['GET'])
-def buscar():
-    termo = request.args.get('q', '')
+def consultar_cnpj_api(cnpj_limpo):
+    """
+    Consulta o CNPJ em várias APIs até encontrar.
+    Retorna um dicionário com os dados ou None se não encontrar.
+    """
+    print(f'🔍 Consultando CNPJ {cnpj_limpo} nas APIs...')
     
-    if not termo.strip():
-        return jsonify([])
-    
-    conn = get_db_connection()
-    
-    # 🔥 NOVA QUERY: busca exata primeiro, depois LIKE
-    cursor = conn.execute('''
-        SELECT * FROM registros 
-        WHERE nome LIKE ? 
-           OR descricao LIKE ? 
-           OR categoria LIKE ?
-        ORDER BY 
-            CASE 
-                WHEN nome = ? THEN 1
-                WHEN nome LIKE ? THEN 2
-                WHEN descricao LIKE ? THEN 3
-                ELSE 4
-            END,
-            nome
-        LIMIT 1
-    ''', (
-        f'%{termo}%',           # LIKE para nome
-        f'%{termo}%',           # LIKE para descricao
-        f'%{termo}%',           # LIKE para categoria
-        termo,                  # EXATO para nome
-        f'{termo}%',            # COMEÇA COM termo
-        f'%{termo}%'            # CONTÉM termo
-    ))
-    
-    rows = cursor.fetchall()
-    conn.close()
-    
-    resultados = [dict(row) for row in rows]
-    return jsonify(resultados)
-
-# ============================================================
-# BLOCO 3: CONSULTA CNPJ
-# ============================================================
-
-def consultar_cnpj(numero):
-    print(f'🔍 Consultando CNPJ: {numero}')
-    
-    cnpj_limpo = ''.join(filter(str.isdigit, numero))
-    
-    if len(cnpj_limpo) != 14:
-        raise ValueError('CNPJ deve ter 14 dígitos')
-    
-    print(f'✅ CNPJ validado: {cnpj_limpo}')
-    
-    # Lista de APIs para tentar
+    # Lista de APIs para tentar (ordem de preferência)
     apis = [
         {
+            'nome': 'BrasilAPI',
+            'url': f'https://brasilapi.com.br/api/cnpj/v1/{cnpj_limpo}',
+            'transformar': lambda d: {
+                'nome': d.get('nome_fantasia') or d.get('razao_social') or 'Empresa não informada',
+                'cnpj': d.get('cnpj', cnpj_limpo),
+                'razao_social': d.get('razao_social', 'Não informado'),
+                'nome_fantasia': d.get('nome_fantasia', 'Não informado'),
+                'situacao': d.get('situacao', 'Não informado'),
+                'data_abertura': d.get('data_abertura', 'Não informado'),
+                'municipio': d.get('municipio', 'Não informado'),
+                'uf': d.get('uf', ''),
+                'cnae': d.get('cnae_fiscal_descricao', 'Não informado')
+            }
+        },
+        {
             'nome': 'MinhaReceita',
-            'url': f'https://minhareceita.org/api/cnpj/{cnpj_limpo}'
+            'url': f'https://minhareceita.org/api/cnpj/{cnpj_limpo}',
+            'transformar': lambda d: {
+                'nome': d.get('nome_fantasia') or d.get('razao_social') or 'Empresa não informada',
+                'cnpj': d.get('cnpj', cnpj_limpo),
+                'razao_social': d.get('razao_social', 'Não informado'),
+                'nome_fantasia': d.get('nome_fantasia', 'Não informado'),
+                'situacao': d.get('situacao_cadastral') or d.get('situacao', 'Não informado'),
+                'data_abertura': d.get('data_abertura', 'Não informado'),
+                'municipio': d.get('municipio', 'Não informado'),
+                'uf': d.get('uf', ''),
+                'cnae': d.get('cnae_fiscal_descricao', 'Não informado')
+            }
         },
         {
             'nome': 'ReceitaWS',
-            'url': f'https://receitaws.com.br/v1/cnpj/{cnpj_limpo}'
+            'url': f'https://receitaws.com.br/v1/cnpj/{cnpj_limpo}',
+            'transformar': lambda d: {
+                'nome': d.get('fantasia') or d.get('nome') or 'Empresa não informada',
+                'cnpj': d.get('cnpj', cnpj_limpo),
+                'razao_social': d.get('nome', 'Não informado'),
+                'nome_fantasia': d.get('fantasia', 'Não informado'),
+                'situacao': d.get('situacao', 'Não informado'),
+                'data_abertura': d.get('abertura', 'Não informado'),
+                'municipio': d.get('municipio', 'Não informado'),
+                'uf': d.get('uf', ''),
+                'cnae': d.get('atividade_principal', [{}])[0].get('text', 'Não informado')
+            }
         }
     ]
     
     for api in apis:
         try:
             print(f'🔄 Tentando {api["nome"]}...')
-            response = requests.get(api['url'], timeout=10)
+            response = requests.get(api['url'], timeout=15)
             
-            if response.status_code in (400, 404):
-                print(f'⚠️ {api["nome"]} não encontrou o CNPJ ({response.status_code})')
-                continue
+            print(f'📡 Status: {response.status_code}')
             
-            dados = response.json()
-            
-            if dados and dados.get('cnpj'):
-                print(f'✅ {api["nome"]} funcionou!')
+            if response.status_code == 200:
+                dados = response.json()
                 
-                # 🔥 MELHORIA: usa razão social como fallback para nome fantasia
-                razao = dados.get('razao_social') or dados.get('nome') or 'Não informado'
-                fantasia = dados.get('nome_fantasia') or dados.get('fantasia') or razao
+                # Verifica se tem dados válidos
+                if dados and (dados.get('cnpj') or dados.get('nome') or dados.get('razao_social')):
+                    print(f'✅ {api["nome"]} funcionou!')
+                    return api['transformar'](dados)
+                else:
+                    print(f'⚠️ {api["nome"]} retornou dados vazios')
+            else:
+                print(f'⚠️ {api["nome"]} retornou status {response.status_code}')
                 
-                return {
-                    'cnpj': dados.get('cnpj'),
-                    'razao_social': razao,
-                    'nome_fantasia': fantasia,
-                    'situacao': dados.get('situacao') or dados.get('situacao_cadastral') or 'Não informado',
-                    'data_abertura': dados.get('data_abertura') or dados.get('abertura') or 'Não informado',
-                    'municipio': dados.get('municipio') or 'Não informado',
-                    'uf': dados.get('uf') or 'Não informado',
-                    'cnae_fiscal_descricao': dados.get('cnae_fiscal_descricao') or 'Não informado',
-                    'email': dados.get('email') or 'Não informado',
-                    'ddd_telefone_1': dados.get('ddd_telefone_1') or 'Não informado'
-                }
-                
-        except requests.exceptions.RequestException as erro:
-            print(f'❌ {api["nome"]} falhou: {str(erro)}')
+        except Exception as erro:
+            print(f'❌ {api["nome"]} falhou: {erro}')
     
-    print(f'❌ Não foi possível obter dados para {cnpj_limpo}')
-    return {
-        'cnpj': cnpj_limpo,
-        'razao_social': f'CNPJ {cnpj_limpo} - Não encontrado',
-        'nome_fantasia': f'CNPJ {cnpj_limpo}',
-        'situacao': 'Não informado',
-        'data_abertura': 'Não informado',
-        'municipio': 'Não informado',
-        'uf': 'Não informado',
-        'cnae_fiscal_descricao': 'Não informado',
-        'email': 'Não informado',
-        'ddd_telefone_1': 'Não informado'
-    }
+    print(f'❌ Nenhuma API encontrou o CNPJ {cnpj_limpo}')
+    return None
 
 # ============================================================
-# BLOCO 4: ENDPOINT PARA CONSULTAR CNPJ
+# BLOCO 3: ENDPOINT DE BUSCA (COM ENVIO POR EMAIL)
+# ============================================================
+
+@app.route('/buscar', methods=['GET'])
+def buscar():
+    termo = request.args.get('q', '')
+    email = request.args.get('email', '')
+    
+    print(f'\n{"="*60}')
+    print(f'🔍 RECEBIDA BUSCA: "{termo}"')
+    print(f'📧 Email: {email}')
+    print(f'{"="*60}')
+    
+    if not termo.strip():
+        return jsonify([])
+    
+    resultados = []
+    
+    # ============================================================
+    # VERIFICA SE É UM CNPJ (14 dígitos)
+    # ============================================================
+    cnpj_limpo = re.sub(r'\D', '', termo)
+    print(f'🔢 Números extraídos: "{cnpj_limpo}" (tamanho: {len(cnpj_limpo)})')
+    
+    if len(cnpj_limpo) == 14:
+        # 🔥 É CNPJ, consulta DIRETO nas APIs (SEM BANCO)
+        print(f'✅ É UM CNPJ! Consultando APIs...')
+        
+        dados_cnpj = consultar_cnpj_api(cnpj_limpo)
+        
+        if dados_cnpj:
+            # Formata o resultado
+            descricao = f"CNPJ: {dados_cnpj.get('cnpj', cnpj_limpo)}"
+            descricao += f"\nRazão Social: {dados_cnpj.get('razao_social', 'Não informado')}"
+            descricao += f"\nNome Fantasia: {dados_cnpj.get('nome_fantasia', 'Não informado')}"
+            descricao += f"\nSituação: {dados_cnpj.get('situacao', 'Não informado')}"
+            descricao += f"\nData Abertura: {dados_cnpj.get('data_abertura', 'Não informado')}"
+            descricao += f"\nCidade: {dados_cnpj.get('municipio', 'Não informado')} - {dados_cnpj.get('uf', '')}"
+            descricao += f"\nAtividade: {dados_cnpj.get('cnae', 'Não informado')}"
+            
+            resultados.append({
+                'nome': dados_cnpj.get('nome', 'Empresa não informada'),
+                'descricao': descricao,
+                'categoria': 'CNPJ - Consulta Online'
+            })
+            
+            print(f'✅ CNPJ encontrado: {dados_cnpj.get("nome")}')
+        else:
+            print(f'⚠️ Nenhuma API encontrou o CNPJ')
+    
+    else:
+        # ============================================================
+        # NÃO É CNPJ, BUSCA NO BANCO DE DADOS
+        # ============================================================
+        print(f'📚 Não é CNPJ, buscando no banco de dados...')
+        
+        conn = get_db_connection()
+        cursor = conn.execute('''
+            SELECT * FROM registros 
+            WHERE nome LIKE ? 
+               OR descricao LIKE ? 
+               OR categoria LIKE ?
+            ORDER BY nome
+            LIMIT 50
+        ''', (f'%{termo}%', f'%{termo}%', f'%{termo}%'))
+        
+        rows = cursor.fetchall()
+        conn.close()
+        
+        resultados = [dict(row) for row in rows]
+        print(f'📊 Encontrados no banco: {len(resultados)}')
+    
+    print(f'\n📤 TOTAL DE RESULTADOS: {len(resultados)}')
+    print(f'{"="*60}\n')
+    
+    # ============================================================
+    # ENVIA POR EMAIL (SE TIVER EMAIL)
+    # ============================================================
+    if email and email.strip():
+        corpo = formatar_resultados(resultados, termo)
+        assunto = f"🔍 Resultados da consulta: {termo}"
+        
+        enviado = enviar_email(email, assunto, corpo)
+        
+        if enviado:
+            return jsonify({
+                'mensagem': 'Os dados da busca serão enviados ao e-mail cadastrado',
+                'email': email,
+                'total': len(resultados)
+            })
+        else:
+            return jsonify({
+                'erro': 'Não foi possível enviar o email. Tente novamente.'
+            }), 500
+    
+    return jsonify(resultados)
+
+# ============================================================
+# BLOCO 4: CONSULTA CNPJ (FUNÇÃO AUXILIAR)
+# ============================================================
+
+def consultar_cnpj(numero):
+    cnpj_limpo = ''.join(filter(str.isdigit, numero))
+    
+    if len(cnpj_limpo) != 14:
+        raise ValueError('CNPJ deve ter 14 dígitos')
+    
+    dados = consultar_cnpj_api(cnpj_limpo)
+    
+    if dados:
+        return dados
+    else:
+        return {
+            'cnpj': cnpj_limpo,
+            'razao_social': f'CNPJ {cnpj_limpo} - Não encontrado',
+            'nome_fantasia': f'CNPJ {cnpj_limpo}',
+            'situacao': 'Não informado',
+            'data_abertura': 'Não informado',
+            'municipio': 'Não informado',
+            'uf': 'Não informado',
+            'cnae': 'Não informado'
+        }
+
+# ============================================================
+# BLOCO 5: ENDPOINT PARA CONSULTAR CNPJ
 # ============================================================
 
 @app.route('/cnpj/<cnpj>', methods=['GET'])
@@ -176,7 +256,6 @@ def consultar_cnpj_endpoint(cnpj):
     try:
         dados = consultar_cnpj(cnpj)
         
-        # 🔥 FORMATA OS DADOS DE FORMA MAIS LIMPA E ORGANIZADA
         resultado = {
             'empresa': {
                 'cnpj': dados.get('cnpj'),
@@ -187,19 +266,10 @@ def consultar_cnpj_endpoint(cnpj):
             },
             'localizacao': {
                 'cidade': dados.get('municipio'),
-                'uf': dados.get('uf'),
-                'logradouro': dados.get('logradouro', 'Não informado'),
-                'numero': dados.get('numero', 'Não informado'),
-                'bairro': dados.get('bairro', 'Não informado'),
-                'cep': dados.get('cep', 'Não informado')
-            },
-            'contato': {
-                'telefone': dados.get('ddd_telefone_1'),
-                'email': dados.get('email')
+                'uf': dados.get('uf')
             },
             'atividade': {
-                'principal': dados.get('cnae_fiscal_descricao'),
-                'capital_social': dados.get('capital_social', 0)
+                'principal': dados.get('cnae')
             }
         }
         
@@ -210,7 +280,7 @@ def consultar_cnpj_endpoint(cnpj):
         return jsonify({'erro': 'Não foi possível consultar o CNPJ'}), 500
 
 # ============================================================
-# BLOCO 5: ENDPOINT PARA CONSULTAR E SALVAR CNPJ
+# BLOCO 6: ENDPOINT PARA CONSULTAR E SALVAR CNPJ
 # ============================================================
 
 @app.route('/cnpj-salvar/<cnpj>', methods=['GET'])
@@ -226,7 +296,7 @@ def consultar_e_salvar_cnpj(cnpj):
             🏷️ Nome Fantasia: {dados['nome_fantasia']}
             📊 Situação: {dados['situacao']}
             📍 Cidade: {dados['municipio']} - {dados['uf']}
-            🔍 Atividade Principal: {dados['cnae_fiscal_descricao']}
+            🔍 Atividade Principal: {dados['cnae']}
         """.strip()
         
         conn = get_db_connection()
@@ -248,7 +318,7 @@ def consultar_e_salvar_cnpj(cnpj):
         return jsonify({'erro': 'Não foi possível salvar o CNPJ'}), 500
 
 # ============================================================
-# BLOCO 6: ROTA PRINCIPAL (FRONT-END)
+# BLOCO 7: ROTA PRINCIPAL (FRONT-END)
 # ============================================================
 
 @app.route('/')
@@ -256,7 +326,7 @@ def index():
     return render_template('index.html')
 
 # ============================================================
-# BLOCO 7: TESTE
+# BLOCO 8: ENDPOINT DE TESTE
 # ============================================================
 
 @app.route('/teste', methods=['GET'])
@@ -264,7 +334,7 @@ def teste():
     return jsonify({'mensagem': '🚀 Servidor Python + Flask funcionando!'})
 
 # ============================================================
-# BLOCO 8: INICIANDO O SERVIDOR
+# BLOCO 9: INICIANDO O SERVIDOR
 # ============================================================
 
 if __name__ == '__main__':
@@ -273,6 +343,7 @@ if __name__ == '__main__':
     print('📝 Teste: http://localhost:5000/teste')
     print('🔍 Busca: http://localhost:5000/buscar?q=ana')
     print('🏢 CNPJ: http://localhost:5000/cnpj/18236120000158')
+    print('📧 Email: Os resultados serão enviados por email')
     print('=' * 50)
     print('🟢 Servidor pronto para receber requisições!')
     app.run(debug=True, port=5000)
